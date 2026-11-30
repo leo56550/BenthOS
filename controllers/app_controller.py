@@ -284,6 +284,9 @@ class AppController(QtCore.QObject):
             window.btn_synthese_infostation.clicked.connect(
                 self._generate_synthese_infostation)
 
+        if hasattr(window, 'btn_sync_metadata'):
+            window.btn_sync_metadata.clicked.connect(self._sync_metadata)
+
         if hasattr(window, 'btn_generate_temp'):
             window.btn_generate_temp.setVisible(False)
             if hasattr(window, '_act_generate_temp'):
@@ -799,6 +802,126 @@ class AppController(QtCore.QObject):
         QMessageBox.information(
             self.window,
             self.translate("Synthèse terminée", "Synthesis complete"),
+            msg,
+        )
+
+    def _sync_metadata(self):
+        """Synchronise les _temp.json et _habitat.json entre deux dossiers de journée campagne.
+
+        Pour chaque fichier présent dans les deux dossiers (chemin relatif identique),
+        copie la version la plus récente vers l'autre dossier.
+        """
+        import os as _os
+        import shutil as _shutil
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+
+        # 1. Sélection des deux dossiers
+        dir_a = QFileDialog.getExistingDirectory(
+            self.window,
+            self.translate("Sélectionner le premier dossier de journée", "Select first day folder"),
+            "",
+        )
+        if not dir_a:
+            return
+
+        dir_b = QFileDialog.getExistingDirectory(
+            self.window,
+            self.translate("Sélectionner le deuxième dossier de journée", "Select second day folder"),
+            "",
+        )
+        if not dir_b:
+            return
+
+        name_a = _os.path.basename(_os.path.normpath(dir_a))
+        name_b = _os.path.basename(_os.path.normpath(dir_b))
+        if name_a != name_b:
+            QMessageBox.warning(
+                self.window,
+                self.translate("Dossiers incompatibles", "Incompatible folders"),
+                self.translate(
+                    f"Les dossiers doivent avoir le même nom.\n\n"
+                    f"  A : {name_a}\n  B : {name_b}",
+                    f"Folders must have the same name.\n\n"
+                    f"  A: {name_a}\n  B: {name_b}",
+                ),
+            )
+            return
+
+        # 2. Scanner les deux dossiers pour *_temp.json et *_habitat.json
+        def _scan(root):
+            found = {}
+            for dirpath, _, filenames in _os.walk(root):
+                for fn in filenames:
+                    if fn.endswith("_temp.json") or fn.endswith("_habitat.json"):
+                        rel = _os.path.relpath(_os.path.join(dirpath, fn), root)
+                        found[rel] = _os.path.join(dirpath, fn)
+            return found
+
+        files_a = _scan(dir_a)
+        files_b = _scan(dir_b)
+
+        # 3. Synchroniser les fichiers communs (plus récent → vers l'autre)
+        common = set(files_a) & set(files_b)
+        only_a = set(files_a) - set(files_b)
+        only_b = set(files_b) - set(files_a)
+
+        copied = 0
+        errors = []
+
+        for rel in sorted(common):
+            path_a = files_a[rel]
+            path_b = files_b[rel]
+            try:
+                mtime_a = _os.path.getmtime(path_a)
+                mtime_b = _os.path.getmtime(path_b)
+                if mtime_a == mtime_b:
+                    continue
+                src, dst = (path_a, path_b) if mtime_a > mtime_b else (path_b, path_a)
+                _shutil.copy2(src, dst)
+                copied += 1
+            except Exception as e:
+                errors.append(f"{rel}: {e}")
+
+        for rel in sorted(only_a):
+            path_a = files_a[rel]
+            dst = _os.path.join(dir_b, rel)
+            try:
+                _os.makedirs(_os.path.dirname(dst), exist_ok=True)
+                _shutil.copy2(path_a, dst)
+                copied += 1
+            except Exception as e:
+                errors.append(f"{rel}: {e}")
+
+        for rel in sorted(only_b):
+            path_b = files_b[rel]
+            dst = _os.path.join(dir_a, rel)
+            try:
+                _os.makedirs(_os.path.dirname(dst), exist_ok=True)
+                _shutil.copy2(path_b, dst)
+                copied += 1
+            except Exception as e:
+                errors.append(f"{rel}: {e}")
+
+        # 4. Rapport
+        total_scanned = len(common) + len(only_a) + len(only_b)
+        msg = self.translate(
+            f"Synchronisation terminée.\n\n"
+            f"Fichiers analysés : {total_scanned}\n"
+            f"Fichiers copiés / mis à jour : {copied}",
+            f"Synchronisation complete.\n\n"
+            f"Files scanned: {total_scanned}\n"
+            f"Files copied / updated: {copied}",
+        )
+        if errors:
+            sample = "\n".join(errors[:5])
+            suffix = f"\n… (+{len(errors)-5})" if len(errors) > 5 else ""
+            msg += "\n\n" + self.translate(
+                f"Erreurs ({len(errors)}) :\n{sample}{suffix}",
+                f"Errors ({len(errors)}):\n{sample}{suffix}",
+            )
+        QMessageBox.information(
+            self.window,
+            self.translate("Synchronisation Métadonnées", "Metadata Synchronisation"),
             msg,
         )
 

@@ -297,8 +297,21 @@ class MainWindow(QtWidgets.QMainWindow):
         _tc_lay.addWidget(self.inline_donuts, 0,
                           QtCore.Qt.AlignmentFlag.AlignVCenter)
         _tc_lay.addStretch(1)                           # espace après les donuts
+        self.btn_sync_metadata = QtWidgets.QToolButton()
+        self.btn_sync_metadata.setText("Synchronisation Métadonnées")
+        self.btn_sync_metadata.setToolTip(
+            "Synchroniser les _temp.json et _habitat.json entre deux dossiers de journée campagne")
+        self.btn_sync_metadata.setObjectName("btn_sync_metadata")
+        self.btn_sync_metadata.setStyleSheet(
+            "QToolButton { background-color: #3a2a0e; color: #f8d87d; font-weight: bold;"
+            " font-size: 12px; border: 1px solid #9e7a1a; border-radius: 4px; padding: 4px 12px; }"
+            " QToolButton:hover { background-color: #5a4010; color: #ffffff; }"
+            " QToolButton:pressed { background-color: #2a1e08; }"
+        )
+
         _tc_lay.addWidget(self.btn_load_history)
         _tc_lay.addWidget(self.btn_synthese_infostation)
+        _tc_lay.addWidget(self.btn_sync_metadata)
         _tc_lay.addWidget(self.btn_generate_temp)
         self.action_toolbar.addWidget(_tc)
 
@@ -492,16 +505,18 @@ class MainWindow(QtWidgets.QMainWindow):
 
     _ACTION_TOOLBAR_TEXTS = {
         'fr': {
-            'btn_sftp':          ("KOSMOS Connexion",    "Connexion SFTP / Planification déploiement"),
-            'btn_notes':         ("Notes",               "Notes de session — mémo libre de la campagne"),
-            'btn_load_history':  ("Données historiques", "Charger les données historiques (clic droit → supprimer temp.json)"),
-            'btn_generate_temp': ("GÉNÉRER TEMP.JSON",   "Générer les _temp.json dans le dossier de l'infoStation chargée"),
+            'btn_sftp':           ("KOSMOS Connexion",             "Connexion SFTP / Planification déploiement"),
+            'btn_notes':          ("Notes",                        "Notes de session — mémo libre de la campagne"),
+            'btn_load_history':   ("Données historiques",          "Charger les données historiques (clic droit → supprimer temp.json)"),
+            'btn_generate_temp':  ("GÉNÉRER TEMP.JSON",            "Générer les _temp.json dans le dossier de l'infoStation chargée"),
+            'btn_sync_metadata':  ("Synchronisation Métadonnées",  "Synchroniser les _temp.json et _habitat.json entre deux dossiers de journée campagne"),
         },
         'en': {
-            'btn_sftp':          ("KOSMOS Connection",   "SFTP connection / Deployment planning"),
-            'btn_notes':         ("Notes",               "Session notes — free memo for the campaign"),
-            'btn_load_history':  ("Historical data",     "Load historical data (right-click → delete temp.json)"),
-            'btn_generate_temp': ("GENERATE TEMP.JSON",  "Generate _temp.json files in the loaded infoStation folder"),
+            'btn_sftp':           ("KOSMOS Connection",            "SFTP connection / Deployment planning"),
+            'btn_notes':          ("Notes",                        "Session notes — free memo for the campaign"),
+            'btn_load_history':   ("Historical data",              "Load historical data (right-click → delete temp.json)"),
+            'btn_generate_temp':  ("GENERATE TEMP.JSON",           "Generate _temp.json files in the loaded infoStation folder"),
+            'btn_sync_metadata':  ("Metadata Synchronisation",     "Synchronise _temp.json and _habitat.json between two campaign day folders"),
         },
     }
 
