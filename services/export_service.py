@@ -7,6 +7,7 @@ import numpy as np
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from services.synchro_service import get_rectification_maps, get_synced_indices
+from services.image_service import process_image_dehaze, calculate_water_light, calculate_atmospheric_light
 
 
 class ExportWorker(QThread):
@@ -29,7 +30,7 @@ class ExportWorker(QThread):
             target_fps: Cadence cible pour l'échantillonnage des frames.
             events: Liste d'événements (non utilisée dans le run actuel, réservé).
             apply_he: Active l'égalisation d'histogramme.
-            apply_dh: Active le débrumage CLAHE.
+            apply_dh: Active le débrumage (Dark Channel Prior, identique au player).
             is_water: Mode sous-marin (ajustements de canaux avant CLAHE).
             is_stereo: Exporte les deux flux L et R.
             apply_rectify: Applique la rectification stéréo via matrices.json.
@@ -106,12 +107,16 @@ class ExportWorker(QThread):
                 txt_R = video_R_path.replace(".mp4", ".txt")
                 all_matches = get_synced_indices(txt_L, txt_R, self.target_fps, fps)
                 tL = pd.read_csv(txt_L, header=None).iloc[:, 0].values
+                tR = pd.read_csv(txt_R, header=None).iloc[:, 0].values
                 matches = [m for m in all_matches if self.start_ms <= tL[m[0]] <= self.end_ms]
             else:
+                tL = tR = None
                 interval = max(1, int(fps / self.target_fps))
                 start_f = int((self.start_ms / 1000.0) * fps)
                 end_f = int((self.end_ms / 1000.0) * fps)
                 matches = [(None, i) for i in range(start_f, end_f, interval)]
+
+            timestamps_rows: list[str] = []
 
             if len(matches) == 0:
                 capR.release()
@@ -153,12 +158,30 @@ class ExportWorker(QThread):
                             frameL = self._apply_image_filters(frameL)
                         cv2.imwrite(os.path.join(dirs["L"], f"{k+1:05d}.jpg"), frameL)
 
+                # Enregistrer le timestamp de cette image
+                img_name = f"{k+1:05d}.jpg"
+                if self.is_stereo:
+                    ts_L = float(tL[idxL]) if (tL is not None and idxL is not None and idxL < len(tL)) else 0.0
+                    ts_R = float(tR[idxR]) if (tR is not None and idxR is not None and idxR < len(tR)) else 0.0
+                    timestamps_rows.append(f"{img_name},{ts_L:.3f},{ts_R:.3f}")
+                else:
+                    ts_ms = (idxR / fps) * 1000.0
+                    timestamps_rows.append(f"{img_name},{ts_ms:.3f}")
+
                 total_extracted += 1
                 self.progress_updated.emit(int(((k + 1) / total_to_do) * 100))
 
             capR.release()
             if capL:
                 capL.release()
+
+            # Écrire le fichier timestamps
+            if timestamps_rows:
+                ts_path = os.path.join(img_dir, "timestamps.txt")
+                header = "image,timestamp_L_ms,timestamp_R_ms" if self.is_stereo else "image,timestamp_ms"
+                with open(ts_path, "w", encoding="utf-8") as f:
+                    f.write(header + "\n")
+                    f.write("\n".join(timestamps_rows) + "\n")
 
             print(f"--- EXPORT RÉUSSI : {total_extracted} images ---\n")
             self.export_finished.emit(total_extracted)
@@ -195,28 +218,13 @@ class ExportWorker(QThread):
                 hsv[:, :, 2] = cv2.equalizeHist(hsv[:, :, 2])
                 processed = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
             if self.apply_dh:
-                processed = self._dehaze_image(processed)
+                a_vec = (calculate_water_light(processed) if self.is_water
+                         else calculate_atmospheric_light(processed))
+                processed = process_image_dehaze(processed, a_vec, self.is_water)
         except Exception as e:
             print(f"Erreur filtre image : {e}")
         return processed
 
-    def _dehaze_image(self, img: np.ndarray, strength: float = 1.0) -> np.ndarray:
-        """Débrume via CLAHE sur le canal L (LAB), avec ajustement de canaux en mode sous-marin."""
-        try:
-            img_float = img.astype(np.float32) / 255.0
-            if self.is_water:
-                img_float[:, :, 0] *= 0.7
-                img_float[:, :, 1] *= 1.2
-                img_float[:, :, 2] *= 1.15
-            clahe = cv2.createCLAHE(clipLimit=strength * 2.0, tileGridSize=(8, 8))
-            img_lab = cv2.cvtColor(
-                (np.clip(img_float, 0, 1) * 255).astype(np.uint8),
-                cv2.COLOR_BGR2LAB
-            )
-            img_lab[:, :, 0] = clahe.apply(img_lab[:, :, 0])
-            return cv2.cvtColor(img_lab, cv2.COLOR_LAB2BGR)
-        except Exception:
-            return img
 
 
 class VideoSegmentationWorker(QThread):
