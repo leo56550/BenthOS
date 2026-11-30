@@ -417,39 +417,29 @@ class EvenementsController:
             ]
             self.event_player = EmbeddedVideoPlayer(parent=self.player_container_events, zone_definitions=zones)
 
-            # ── Bascule lecteur / vue des secteurs (overlay sur le player) ──
+            # ── Bascule lecteur / vue des secteurs ───────────────────────────
             self._sector_pixmaps: list = []
             self._sector_slot_labels: dict = {}
             self._sector_worker = None
             self._sector_view_active = False
 
-            # Bouton overlay rattaché au conteneur parent (pas à event_player) pour
-            # rester visible quand event_player est masqué (vue secteurs active).
             self.btn_toggle_sector_view = QtWidgets.QPushButton(
-                self.translate("📷 Vue des secteurs", "📷 Sector view"),
-                self.player_container_events)
+                self.translate("📷 Vue des secteurs", "📷 Sector view"))
             self.btn_toggle_sector_view.setStyleSheet(BTN_PRIMARY)
             self.btn_toggle_sector_view.clicked.connect(self._toggle_sector_view)
             self.btn_toggle_sector_view.setEnabled(False)
-            self.btn_toggle_sector_view.adjustSize()
-            self.btn_toggle_sector_view.raise_()
 
-            def _pos_sector_btn():
-                btn = self.btn_toggle_sector_view
-                bw = max(btn.sizeHint().width(), 140)
-                bh = btn.sizeHint().height()
-                btn.setFixedSize(bw, bh)
-                btn.move(self.player_container_events.width() - bw - 8, 6)
-                btn.raise_()
-
-            class _SectorBtnWatcher(QtCore.QObject):
-                def eventFilter(self_, obj, event):  # noqa: N805
-                    if event.type() == QtCore.QEvent.Type.Resize:
-                        _pos_sector_btn()
-                    return False
-
-            self._sector_btn_watcher = _SectorBtnWatcher(self.player_container_events)
-            self.player_container_events.installEventFilter(self._sector_btn_watcher)
+            # Même pattern que la page Validation : extraire la cam_bar du player,
+            # l'insérer comme frère dans le container, et coller le bouton à droite.
+            # Ainsi le bouton reste visible même quand event_player est masqué.
+            _video_outer = self.event_player.splitter.widget(0)
+            if _video_outer and _video_outer.layout():
+                _video_outer.layout().removeWidget(self.event_player.cam_bar)
+            self.event_player.cam_bar.setParent(self.player_container_events)
+            layout.addWidget(self.event_player.cam_bar)
+            self.event_player.cam_bar.layout().addWidget(self.btn_toggle_sector_view)
+            self.event_player._cam_bar_pinned = True
+            self.event_player.cam_bar.setVisible(True)
 
             layout.addWidget(self.event_player)
 
