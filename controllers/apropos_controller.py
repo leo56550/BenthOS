@@ -3,6 +3,7 @@ import subprocess
 
 from PyQt6 import QtWidgets, QtCore, QtGui
 try:
+    from PyQt6.QtSvg import QSvgRenderer
     from PyQt6.QtSvgWidgets import QSvgWidget
     _HAS_SVG = True
 except ImportError:
@@ -58,12 +59,50 @@ _TECH_STACK = [
 
 _TEAM = [
     ("Léo Bultel",                          "Développement logiciel",         "Software development",
-                                             "IMT Atlantique"),
-    ("Équipe KOSMOS",                       "Conception système",             "System design",
-                                             "IMT Atlantique"),
-    ("Institut Mines-Télécom Atlantique",   "Partenaire scientifique",        "Scientific partner",
-                                             "Brest, France"),
+                                             "IMT Atlantique",  "logo_imt.svg"),
+    ("Olivier Fauvarque",                   "Responsable Technique KOSMOS",   "KOSMOS Technical Lead",
+                                             "Ifremer",         "logo_ifremer.png"),
+    ("Dominique Pelletier",                 "Senior Researcher – Conservation of Marine Biodiversity & Sustainable Fisheries",
+                                             "Senior Researcher – Conservation of Marine Biodiversity & Sustainable Fisheries",
+                                             "Ifremer",         "logo_ifremer.png"),
 ]
+
+# Logos des institutions partenaires (fichier → couleur de badge de secours)
+_INSTITUTION_LOGOS: dict[str, tuple[str, str, str]] = {
+    "logo_imt.svg":     ("IMT Atlantique", "#1b2b5a", "#ffffff"),
+    "logo_ifremer.png": ("Ifremer",        "#003189", "#ffffff"),
+}
+
+_IMG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "img")
+
+
+def _load_logo(logo_file: str, height: int, max_width: int) -> QtGui.QPixmap | None:
+    """Charge un logo PNG ou SVG à la hauteur demandée (ratio conservé)."""
+    path = os.path.join(_IMG_DIR, logo_file)
+    if not os.path.isfile(path):
+        return None
+    if logo_file.lower().endswith(".svg") and _HAS_SVG:
+        renderer = QSvgRenderer(path)
+        default_size = renderer.defaultSize()
+        if default_size.height() > 0:
+            w = int(height * default_size.width() / default_size.height())
+        else:
+            w = height * 3
+        w = min(w, max_width)
+        pix = QtGui.QPixmap(w, height)
+        pix.fill(QtCore.Qt.GlobalColor.transparent)
+        painter = QtGui.QPainter(pix)
+        renderer.render(painter)
+        painter.end()
+        return pix
+    else:
+        pix = QtGui.QPixmap(path)
+        if pix.isNull():
+            return None
+        scaled = pix.scaledToHeight(height, QtCore.Qt.TransformationMode.SmoothTransformation)
+        if scaled.width() > max_width:
+            scaled = pix.scaledToWidth(max_width, QtCore.Qt.TransformationMode.SmoothTransformation)
+        return scaled
 
 _BG       = "#0d1b2a"
 _BG2      = "#0f2030"
@@ -385,14 +424,14 @@ class AProposController:
         cards = QtWidgets.QHBoxLayout()
         cards.setSpacing(16)
 
-        for name, role_fr, role_en, institution in _TEAM:
-            cards.addWidget(self._team_card(name, self.translate(role_fr, role_en), institution))
+        for name, role_fr, role_en, institution, logo_file in _TEAM:
+            cards.addWidget(self._team_card(name, self.translate(role_fr, role_en), institution, logo_file))
 
         cards.addStretch()
         outer.addLayout(cards)
         return section
 
-    def _team_card(self, name: str, role: str, institution: str) -> QtWidgets.QFrame:
+    def _team_card(self, name: str, role: str, institution: str, logo_file: str = "") -> QtWidgets.QFrame:
         frame = QtWidgets.QFrame()
         frame.setFixedWidth(240)
         frame.setStyleSheet(
@@ -420,19 +459,49 @@ class AProposController:
             f" font-family: 'Segoe UI', sans-serif; background: transparent;"
         )
 
-        l_inst = QtWidgets.QLabel(institution)
-        l_inst.setStyleSheet(
-            f"color: {_MUTED}; font-size: 10px;"
-            f" font-family: 'Segoe UI', sans-serif; background: transparent;"
-        )
-
         v.addWidget(avatar)
         v.addSpacing(4)
         v.addWidget(l_name)
         v.addWidget(l_role)
-        v.addSpacing(4)
-        v.addWidget(l_inst)
         v.addStretch()
+
+        # Logo institution en bas de la carte
+        logo_pix = _load_logo(logo_file, 32, 180) if logo_file else None
+        if logo_pix:
+            sep = QtWidgets.QFrame()
+            sep.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+            sep.setMaximumHeight(1)
+            sep.setStyleSheet(f"background-color: #1e3448; border: none;")
+            v.addWidget(sep)
+            logo_lbl = QtWidgets.QLabel()
+            logo_lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter)
+            logo_lbl.setStyleSheet("background: transparent;")
+            logo_lbl.setPixmap(logo_pix)
+            v.addWidget(logo_lbl)
+        else:
+            # Fallback : badge texte coloré
+            info = _INSTITUTION_LOGOS.get(logo_file)
+            if info:
+                inst_label, bg_color, fg_color = info
+            else:
+                inst_label, bg_color, fg_color = institution, _ACCENT2, _TEXT
+            sep = QtWidgets.QFrame()
+            sep.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+            sep.setMaximumHeight(1)
+            sep.setStyleSheet(f"background-color: #1e3448; border: none;")
+            v.addWidget(sep)
+
+            badge = QtWidgets.QLabel(inst_label)
+            badge.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
+            badge.setStyleSheet(
+                f"background-color: {bg_color}; color: {fg_color};"
+                f" font-size: 9px; font-weight: bold;"
+                f" font-family: 'Segoe UI', sans-serif;"
+                f" border-radius: 4px; padding: 3px 8px;"
+            )
+            badge.setFixedHeight(22)
+            v.addWidget(badge)
+
         return frame
 
     # ── Licence & Contact ───────────────────────────────────────────────────────
@@ -554,7 +623,45 @@ class AProposController:
         row.addLayout(lic_col, stretch=2)
         row.addLayout(contact_col, stretch=1)
         outer.addLayout(row)
+
+        # ── Logos partenaires ────────────────────────────────────────────────
+        outer.addWidget(self._partners_band())
         return section
+
+    def _partners_band(self) -> QtWidgets.QWidget:
+        band = QtWidgets.QWidget()
+        band.setStyleSheet(f"background: transparent;")
+        h = QtWidgets.QHBoxLayout(band)
+        h.setContentsMargins(0, 8, 0, 0)
+        h.setSpacing(24)
+
+        label = QtWidgets.QLabel(self.translate("Partenaires", "Partners") + " :")
+        label.setStyleSheet(
+            f"color: {_MUTED}; font-size: 10px;"
+            f" font-family: 'Segoe UI', sans-serif; background: transparent;"
+        )
+        h.addWidget(label)
+
+        for logo_file, (inst_name, bg_color, fg_color) in _INSTITUTION_LOGOS.items():
+            logo_pix = _load_logo(logo_file, 36, 160)
+            if logo_pix:
+                lbl = QtWidgets.QLabel()
+                lbl.setStyleSheet("background: transparent;")
+                lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.AlignmentFlag.AlignLeft)
+                lbl.setPixmap(logo_pix)
+                h.addWidget(lbl)
+            else:
+                badge = QtWidgets.QLabel(inst_name)
+                badge.setStyleSheet(
+                    f"background-color: {bg_color}; color: {fg_color};"
+                    f" font-size: 10px; font-weight: bold;"
+                    f" font-family: 'Segoe UI', sans-serif;"
+                    f" border-radius: 5px; padding: 4px 10px;"
+                )
+                h.addWidget(badge)
+
+        h.addStretch()
+        return band
 
     # ── Footer ──────────────────────────────────────────────────────────────────
 

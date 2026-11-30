@@ -495,6 +495,13 @@ class EmbeddedVideoPlayer(QtWidgets.QWidget):
             buttons_layout.addWidget(btn)
         self.btn_x1.setChecked(True)
 
+        self.btn_mute = QtWidgets.QPushButton()
+        self.btn_mute.setCheckable(True)
+        self.btn_mute.setIcon(sys_style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaVolume))
+        self.btn_mute.setStyleSheet(_TOGGLE_STYLE)
+        self.btn_mute.setToolTip("Couper / rétablir le son")
+        buttons_layout.addWidget(self.btn_mute)
+
         buttons_layout.addStretch()
 
         self.btn_debut_annotation = QtWidgets.QPushButton("DÉBUT ANNOTATION")
@@ -660,6 +667,7 @@ class EmbeddedVideoPlayer(QtWidgets.QWidget):
         self.btn_x2.clicked.connect(lambda: self.set_playback_rate_all(2.0))
         self.btn_x5.clicked.connect(lambda: self.set_playback_rate_all(5.0))
         self.btn_x10.clicked.connect(lambda: self.set_playback_rate_all(10.0))
+        self.btn_mute.toggled.connect(self._on_mute_toggled)
 
         self.btn_cam_L.toggled.connect(self._on_cam_L_toggled)
         self.btn_cam_R.toggled.connect(self._on_cam_R_toggled)
@@ -743,6 +751,7 @@ class EmbeddedVideoPlayer(QtWidgets.QWidget):
         self.btn_play_pause.setToolTip(self.translate("LIRE / PAUSE", "PLAY / PAUSE"))
         self.btn_goto_start.setToolTip(self.translate(
             "Retour au début de la vidéo", "Jump to the start of the video"))
+        self.btn_mute.setToolTip(self.translate("Couper / rétablir le son", "Mute / unmute audio"))
         self.btn_cam_L.setText(self.translate("Cam G", "Cam L"))
         self.btn_cam_L.setToolTip(self.translate("Afficher/masquer caméra gauche", "Show/hide left camera"))
         self.btn_cam_R.setText(self.translate("Cam D", "Cam R"))
@@ -1784,6 +1793,13 @@ class EmbeddedVideoPlayer(QtWidgets.QWidget):
         else:
             icon = style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaPlay)
         self.btn_play_pause.setIcon(icon)
+
+    def _on_mute_toggled(self, muted: bool):
+        self.audio_output.setMuted(muted)
+        style = QtWidgets.QApplication.style()
+        icon_key = (QtWidgets.QStyle.StandardPixmap.SP_MediaVolumeMuted if muted
+                    else QtWidgets.QStyle.StandardPixmap.SP_MediaVolume)
+        self.btn_mute.setIcon(style.standardIcon(icon_key))
 
     def _step_frame(self, direction: int):
         """Avance (+1) ou recule (-1) d'une frame (raccourcis ← →, pause uniquement)."""

@@ -77,8 +77,13 @@ class VideoPlayerWindow(QtWidgets.QDialog):
         self.btn_x2 = QtWidgets.QPushButton("x2")
         self.btn_x5 = QtWidgets.QPushButton("x5")
 
+        self.btn_mute = QtWidgets.QPushButton()
+        self.btn_mute.setCheckable(True)
+        self.btn_mute.setIcon(system_style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaVolume))
+        self.btn_mute.setToolTip("Couper / rétablir le son")
+
         for btn in [self.btn_play_pause, self.btn_m10, self.btn_p10,
-                    self.btn_x1, self.btn_x2, self.btn_x5]:
+                    self.btn_x1, self.btn_x2, self.btn_x5, self.btn_mute]:
             btn.setStyleSheet(blue_button_style)
             buttons_layout.addWidget(btn)
 
@@ -91,6 +96,7 @@ class VideoPlayerWindow(QtWidgets.QDialog):
         self.btn_x1.clicked.connect(lambda: self.set_rate(1.0))
         self.btn_x2.clicked.connect(lambda: self.set_rate(2.0))
         self.btn_x5.clicked.connect(lambda: self.set_rate(5.0))
+        self.btn_mute.toggled.connect(self._on_mute_toggled)
 
         self.player.positionChanged.connect(self.on_position_changed)
         self.player.durationChanged.connect(self.on_duration_changed)
@@ -129,6 +135,13 @@ class VideoPlayerWindow(QtWidgets.QDialog):
         else:
             icon = style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaPlay)
         self.btn_play_pause.setIcon(icon)
+
+    def _on_mute_toggled(self, muted: bool):
+        self.audio_output.setMuted(muted)
+        style = QtWidgets.QApplication.style()
+        icon_key = (QtWidgets.QStyle.StandardPixmap.SP_MediaVolumeMuted if muted
+                    else QtWidgets.QStyle.StandardPixmap.SP_MediaVolume)
+        self.btn_mute.setIcon(style.standardIcon(icon_key))
 
     def set_rate(self, rate: float):
         """Applique une vitesse de lecture sur les deux flux."""
