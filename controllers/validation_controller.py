@@ -193,7 +193,7 @@ class ValidationController:
             # Ajouter le bouton toggle à droite de Cam G/D dans cam_bar
             self.player.cam_bar.layout().addWidget(self.btn_toggle_sector_view)
             self.player._cam_bar_pinned = True
-            self.player.cam_bar.setVisible(True)
+            # load_video gère cam_bar.setVisible selon MONO/STEREO
 
             self._sector_scroll = QtWidgets.QScrollArea()
             self._sector_scroll.setWidgetResizable(True)

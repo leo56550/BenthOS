@@ -439,7 +439,8 @@ class EvenementsController:
             layout.addWidget(self.event_player.cam_bar)
             self.event_player.cam_bar.layout().addWidget(self.btn_toggle_sector_view)
             self.event_player._cam_bar_pinned = True
-            self.event_player.cam_bar.setVisible(True)
+            # Ne pas forcer setVisible(True) ici : load_video le gère correctement
+            # (STEREO → visible + boutons cam ; MONO → visible sans boutons cam)
 
             layout.addWidget(self.event_player)
 
