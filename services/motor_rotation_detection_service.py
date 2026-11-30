@@ -95,15 +95,26 @@ def detect_motor_rotations(
     small_size = (small_w, small_h)
     hann = cv2.createHanningWindow(small_size, cv2.CV_32F)
 
+    # Restreindre la boucle à la fenêtre ATT–DÉC pour éviter d'analyser toute la vidéo
+    seek_frame = max(0, int(ignore_before_ms / 1000.0 * fps) - step) if ignore_before_ms else 0
+    end_analysis_frame = (int(ignore_after_ms / 1000.0 * fps) + step) if ignore_after_ms is not None else total_frames
+    analysis_total = max(1, end_analysis_frame - seek_frame)
+
+    if seek_frame > 0:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, seek_frame)
+
     prev_gray = None
     sample_frames = []
     shifts = []
-    frame_idx = 0
+    frame_idx = seek_frame
 
     while True:
         if abort_check and abort_check():
             cap.release()
             raise InterruptedError("Annulé.")
+
+        if frame_idx > end_analysis_frame:
+            break
 
         if frame_idx % step != 0:
             if not cap.grab():
@@ -124,10 +135,10 @@ def detect_motor_rotations(
         prev_gray = gray
         frame_idx += 1
 
-        if progress_cb and total_frames > 0 and sample_frames and len(sample_frames) % 8 == 0:
-            pct = min(49, int(frame_idx / total_frames * 50))
+        if progress_cb and sample_frames and len(sample_frames) % 8 == 0:
+            pct = min(49, int((frame_idx - seek_frame) / analysis_total * 50))
             progress_cb(pct, f"Analyse… {int(frame_idx/fps)//60:02d}:{int(frame_idx/fps)%60:02d} / "
-                             f"{int(total_frames/fps)//60:02d}:{int(total_frames/fps)%60:02d}")
+                             f"{int(end_analysis_frame/fps)//60:02d}:{int(end_analysis_frame/fps)%60:02d}")
 
     cap.release()
 
