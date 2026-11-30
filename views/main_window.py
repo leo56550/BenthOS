@@ -230,6 +230,13 @@ class MainWindow(QtWidgets.QMainWindow):
             b.setEnabled(enabled)
             return b
 
+        _SECONDARY_BTN_STYLE = (
+            "QToolButton { background-color: #162433; color: #F2BFB4; font-weight: bold;"
+            " font-size: 12px; border: 1px solid #2778A2; border-radius: 4px; padding: 4px 12px; }"
+            " QToolButton:hover { background-color: #2778A2; color: #ffffff; }"
+            " QToolButton:pressed { background-color: #0e2030; }"
+        )
+
         self.btn_sftp        = _btn("KOSMOS Connexion", "Connexion SFTP / Planification déploiement",     "btn_sftp")
         self.btn_notes       = _btn("Notes",            "Notes de session — mémo libre de la campagne",   "btn_notes",       enabled=False)
         self.btn_load_history = _btn("Données historiques",
@@ -237,6 +244,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                      "btn_load_history")
         self.btn_load_history.setContextMenuPolicy(
             QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        self.btn_load_history.setStyleSheet(_SECONDARY_BTN_STYLE)
 
         buttons_container = QtWidgets.QWidget()
         buttons_layout = QtWidgets.QHBoxLayout(buttons_container)
@@ -277,12 +285,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.btn_synthese_infostation.setToolTip(
             "Générer la synthèse infoStation consolidée depuis un dossier de _temp.json")
         self.btn_synthese_infostation.setObjectName("btn_synthese_infostation")
-        self.btn_synthese_infostation.setStyleSheet(
-            "QToolButton { background-color: #0e4a5e; color: #7dd8f8; font-weight: bold;"
-            " font-size: 12px; border: 1px solid #1a7a9e; border-radius: 4px; padding: 4px 12px; }"
-            " QToolButton:hover { background-color: #1a6a8e; color: #ffffff; }"
-            " QToolButton:pressed { background-color: #0a3a4e; }"
-        )
+        self.btn_synthese_infostation.setStyleSheet(_SECONDARY_BTN_STYLE)
 
         self.inline_donuts = ProgressToolbarStrip()
         self.btn_generate_temp.setVisible(False)
@@ -302,12 +305,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.btn_sync_metadata.setToolTip(
             "Synchroniser les _temp.json et _habitat.json entre deux dossiers de journée campagne")
         self.btn_sync_metadata.setObjectName("btn_sync_metadata")
-        self.btn_sync_metadata.setStyleSheet(
-            "QToolButton { background-color: #3a2a0e; color: #f8d87d; font-weight: bold;"
-            " font-size: 12px; border: 1px solid #9e7a1a; border-radius: 4px; padding: 4px 12px; }"
-            " QToolButton:hover { background-color: #5a4010; color: #ffffff; }"
-            " QToolButton:pressed { background-color: #2a1e08; }"
-        )
+        self.btn_sync_metadata.setStyleSheet(_SECONDARY_BTN_STYLE)
 
         _tc_lay.addWidget(self.btn_load_history)
         _tc_lay.addWidget(self.btn_synthese_infostation)
@@ -344,15 +342,6 @@ class MainWindow(QtWidgets.QMainWindow):
             QToolButton:disabled {
                 color: #3a5568;
                 border-color: #1a2e40;
-            }
-            QToolButton#btn_load_history {
-                color: #F2BFB4;
-                border-color: #2778A2;
-            }
-            QToolButton#btn_load_history:hover {
-                background-color: #2778A2;
-                color: #ffffff;
-                border-color: #4a9fcf;
             }
         """)
 
