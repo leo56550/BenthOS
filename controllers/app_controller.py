@@ -1383,7 +1383,7 @@ class AppController(QtCore.QObject):
                 "Choisir le dossier contenant les vidéos",
                 "Choose the folder containing the videos",
             ),
-            os.path.dirname(path),
+            os.path.dirname(os.path.dirname(path)),
         )
         if not folder:
             return
